@@ -23,7 +23,8 @@ from sklearn.calibration import CalibratedClassifierCV, calibration_curve
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, precision_recall_fscore_support, roc_auc_score
+from sklearn.metrics import (accuracy_score, average_precision_score, brier_score_loss, confusion_matrix,
+                             precision_recall_fscore_support, roc_auc_score)
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -41,6 +42,8 @@ def _metrics(y, p, threshold):
         "pr_auc": round(float(average_precision_score(y, p)), 4),
         "brier": round(float(brier_score_loss(y, np.clip(p, 0, 1))), 4),
         "precision": round(float(prec), 4), "recall": round(float(rec), 4), "f1": round(float(f1), 4),
+        "accuracy": round(float(accuracy_score(y, pred)), 4),
+        "confusion_matrix": {k: int(v) for k, v in zip(("tn", "fp", "fn", "tp"), confusion_matrix(y, pred, labels=[0, 1]).ravel())},
     }
 
 

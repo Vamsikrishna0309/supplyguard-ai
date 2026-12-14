@@ -93,3 +93,24 @@ def test_roi_and_reports(client, execu):
 def test_health_and_metrics(client):
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/metrics").json()["total_requests"] > 0
+
+
+def test_outlook_reconciles_with_risk_scores(client, execu):
+    o = client.get("/api/dashboard/outlook", headers=execu).json()
+    k = client.get("/api/dashboard/summary", headers=execu).json()["kpis"]
+    assert len(o["weeks"]) == 12
+    cum = [w["cumulative_exposure"] for w in o["weeks"]]
+    assert cum == sorted(cum)
+    assert abs(o["total"] - k["expected_exposure_12w"]) <= max(1.0, 0.001 * k["expected_exposure_12w"])
+
+
+def test_grounded_ask(client, execu):
+    r = client.post("/api/dashboard/ask", headers=execu, json={"question": "Which products may run out within four weeks?"}).json()
+    assert r["intent"] == "stockouts" and all(x["projected_stockout_week"] < 4 for x in r["rows"]) and r["sources"]
+    r = client.post("/api/dashboard/ask", headers=execu, json={"question": "Which manufacturers require immediate attention?"}).json()
+    assert r["intent"] == "cmos" and r["rows"]
+    r = client.post("/api/dashboard/ask", headers=execu, json={"question": "What mitigation actions are pending?"}).json()
+    assert r["intent"] == "pending"
+    r = client.post("/api/dashboard/ask", headers=execu, json={"question": "What's the weather in Paris?"}).json()
+    assert r["intent"] == "unsupported" and r["suggestions"]
+    assert client.post("/api/dashboard/ask", json={"question": "hi there"}).status_code == 401

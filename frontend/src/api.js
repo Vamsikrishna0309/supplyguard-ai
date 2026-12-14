@@ -1,4 +1,4 @@
-// Thin fetch wrapper: attaches the JWT, normalises errors, handles file downloads.
+// Thin fetch wrapper: attaches the JWT, normalises errors, handles session expiry, offline backend and downloads.
 const KEY = 'sg_session'
 
 export const session = {
@@ -11,15 +11,26 @@ export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status }
 }
 
-export async function api(path, { method = 'GET', body, form } = {}) {
+export async function api(path, { method = 'GET', body, form, signal } = {}) {
   const s = session.get()
   const headers = {}
   if (s?.token) headers.Authorization = `Bearer ${s.token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await fetch(path, { method, headers, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined) })
+  let res
+  try {
+    res = await fetch(path, { method, headers, signal, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined) })
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    throw new ApiError(0, 'Cannot reach the SupplyGuard API. Check that the backend is running on port 8000.')
+  }
   if (res.status === 401 && path !== '/api/auth/login') {
+    const had = !!s?.token
     session.clear()
-    window.location.href = '/login'
+    if (had && !window.location.pathname.startsWith('/login')) window.location.assign('/login?expired=1')
+    throw new ApiError(401, 'Your session has expired. Please sign in again.')
+  }
+  if (res.status === 502 || res.status === 503 || res.status === 504) {
+    throw new ApiError(0, 'The SupplyGuard API is unavailable. Check that the backend is running.')
   }
   if (!res.ok) {
     let msg = res.statusText
@@ -35,6 +46,23 @@ export async function download(path, filename) {
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Client-side CSV export for the rows currently shown in a table. */
+export function downloadCsv(rows, columns, filename) {
+  const esc = (v) => {
+    const s = v == null ? '' : String(v)
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(c.get(r))).join(','))]
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

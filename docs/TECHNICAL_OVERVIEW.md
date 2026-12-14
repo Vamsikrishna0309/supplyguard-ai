@@ -39,7 +39,7 @@
 
 ## 3. ROI model
 
-The ROI model is live on the **ROI calculator** page (`backend/app/services/finance.py`). Every input can be edited. The defaults are placeholders to be replaced with actual finance figures.
+The ROI model is live on the **Financial Impact** page (`backend/app/services/finance.py`). Every input can be edited. The defaults are placeholders to be replaced with actual finance figures.
 
 | Input | Default |
 |---|---|
