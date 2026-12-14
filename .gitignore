@@ -9,3 +9,16 @@ frontend/node_modules/
 frontend/dist/
 .env
 .DS_Store
+*.db
+*.sqlite
+.env.*
+!.env.example
+*.log
+coverage/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/output/
+.vite/
+.idea/
+.vscode/*
+!.vscode/extensions.json
