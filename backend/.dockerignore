@@ -1,0 +1,4 @@
+__pycache__
+*.db
+artifacts/*
+.pytest_cache
