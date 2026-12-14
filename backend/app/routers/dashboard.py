@@ -3,7 +3,9 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..security import current_user
-from ..services import analytics, llm
+from pydantic import BaseModel, Field
+
+from ..services import analyst, analytics, llm, outlook
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"], dependencies=[Depends(current_user)])
 
@@ -32,3 +34,24 @@ def brief(db: Session = Depends(get_db)):
              "top_cmos": [{x: c[x] for x in ("name", "risk_index", "otif_26w", "critical_events_26w")} for c in cm]}
     text, source = llm.generate("Write a 4-sentence executive supply-risk brief from these facts (JSON): " + str(facts), fallback, 260)
     return {"text": text, "source": source}
+
+
+@router.get("/outlook")
+def exposure_outlook(db: Session = Depends(get_db)):
+    """Week-by-week build-up of the probability-weighted 12-week exposure (same model inputs as the risk scores)."""
+    return outlook.portfolio_outlook(db)
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=2, max_length=300)
+
+
+@router.post("/ask")
+def ask(body: AskIn, db: Session = Depends(get_db)):
+    """Grounded Q&A over portfolio data (rule-based intent router; returns rows, sources and the calculation)."""
+    return analyst.ask(db, body.question)
+
+
+@router.get("/ask/suggestions")
+def suggestions():
+    return {"suggestions": analyst.SUGGESTIONS}

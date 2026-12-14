@@ -37,6 +37,9 @@ def test_backorder_model_beats_planner_rule(seeded):
     assert m["model"]["pr_auc"] > m["baseline_rule_wos_lt_4"]["pr_auc"]
     assert m["model"]["brier"] < m["baseline_rule_wos_lt_4"]["brier"]
     assert m["model"]["roc_auc"] > 0.8
+    cm = m["model"]["confusion_matrix"]
+    assert sum(cm.values()) == m["n_test"]
+    assert abs(m["model"]["accuracy"] - (cm["tp"] + cm["tn"]) / m["n_test"]) < 1e-3
 
 
 def test_forecast_beats_seasonal_naive(seeded):
